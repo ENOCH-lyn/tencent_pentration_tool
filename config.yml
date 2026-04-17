@@ -60,24 +60,6 @@ agent_defaults:
   mission_timeout_sec: 0          # total mission timeout (0 = no limit)
   disable_memory_cleaning: false  # keep all confirmed findings on stall
 
-  # Per-difficulty overrides (optional)
-  difficulty_params:
-    easy:
-      initial_rounds: 3
-      initial_commands: 48
-      max_rounds: 6
-      max_commands: 128
-    medium:
-      initial_rounds: 4
-      initial_commands: 64
-      max_rounds: 8
-      max_commands: 256
-    hard:
-      initial_rounds: 6
-      initial_commands: 96
-      max_rounds: 16
-      max_commands: 400
-
   # Multi-flag scaling — extra resources per additional flag beyond the first
   multi_flag_scaling:
     extra_rounds_per_flag: 3

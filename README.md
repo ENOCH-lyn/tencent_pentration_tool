@@ -2,6 +2,10 @@
 
 An LLM-powered autonomous penetration testing agent that runs in a Kali Linux sandbox. It uses a ReAct (Reason + Act) loop to analyze targets, execute commands, and capture flags — all without human intervention.
 
+The work achieved 19th place in the competition.
+
+The open-source version only retains the core logic.
+
 ## How It Works
 
 ```
