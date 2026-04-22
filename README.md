@@ -1,81 +1,87 @@
-# TPT Agent: **An Autonomous Pentest Task Engine Built on a Kali Sandbox**
+<p align="center">
+  <img src="./assets/logo.png" alt="TPT Agent Logo" width="180" />
+</p>
 
-An LLM-orchestrated penetration testing workflow for labs, CTFs, and similar environments.
+# TPT Agent：**基于 Kali 沙箱的自主渗透任务引擎**
 
-This project was an entry for the 2nd Tencent Cloud Intelligent Penetration Challenge and finished in **19th place**. The repository only includes the core logic.
+面向靶场、CTF 等场景的 LLM 编排式渗透测试工作流
 
-English | [简体中文](./README.zh-CN.md)
+本项目为第二届腾讯云智能渗透挑战赛参赛作品，并取得**第十九名**的成绩。仓库仅包含核心代码
 
-[Overview](#overview-en) · [Highlights](#highlights-en) · [Quick Start](#quick-start-en) · [Design Rationale](#design-en) · [Workflow](#workflow-en) · [Project Layout](#project-layout-en) · [Deployment Notes](#deployment-notes-en) · [License](#license-en)
+<p align="center">
+  <img src="./assets/tencent_banner.png" alt="Tencent Cloud Intelligent Penetration Challenge Banner" width="100%" />
+</p>
+
+[概览](#overview-cn) · [特性亮点](#highlights-cn) · [快速开始](#quick-start-cn) · [设计思路](#design-cn) · [工作流程](#how-it-works-cn) · [项目结构](#project-layout-cn) · [部署说明](#deployment-notes-cn) · [许可证](#license-cn)
 
 ---
 
-<a id="overview-en"></a>
+<a id="overview-cn"></a>
 
-## Overview
+## 概览
 
-TPT Agent runs around the concept of a task. After a user creates a task in the local Web UI, the system allocates a Kali sandbox, drives an LLM forward through tool calls, and compresses useful information into structured memory at the end of each round. Task progress, execution events, and key outputs are persisted to SQLite for replay and review.
+TPT Agent 以“任务”为单位运行。用户在本地 Web UI 中创建任务后，系统会分配 Kali 沙箱，驱动 LLM 通过工具调用推进渗透，并在每轮结束后把有效信息压缩为结构化记忆。任务过程、执行事件和关键输出会持久化到 SQLite，便于复盘
 
-This version is mainly designed for single-node, black-box web penetration tasks. The focus is not on expanding the number of tools, but on controlling hallucination buildup, context growth, and repeated wrong paths during long autonomous runs.
+项目主要针对单节点、黑盒 Web 渗透任务。重点关注控制长时间自主运行中的幻觉累积、上下文膨胀和错误路径重复等问题
 
-<a id="highlights-en"></a>
+<a id="highlights-cn"></a>
 
-## Highlights
+## 特性亮点
 
-- **Task-driven orchestration**: each task has its own target, task description, round limit, command limit, and status.
-- **Native tool-calling loop**: the main Agent advances the task through a small set of core execution tools.
-- **Structured memory across rounds**: discoveries, credentials, failed paths, and other useful state are stored in JSON, with optional support for multi-node and topology information.
-- **Stall recovery and context control**: the system compresses context, detects stalls, and performs memory cleaning when needed.
-- **Model pool and automatic failover**: `config.yml` supports multiple models, priority ordering, concurrency limits, and fallback after repeated failures.
-- **Independent adviser role**: a separate adviser can be configured to complement the blind spots of the main model.
-- **Multi-sandbox support**: both single-container execution and multi-sandbox scheduling are supported.
-- **Offline knowledge retrieval**: Markdown and RST documents from directories and ZIP archives are indexed automatically.
-- **Mission timeline UI**: the local web interface shows live events, round summaries, memory snapshots, command output, and task controls.
-- **Linux service helper**: the repository includes a `systemd` unit template and install script for long-running local setups.
+- **任务驱动的编排模型**：每个任务均有目标、任务说明、轮次上限、命令上限、状态等
+- **原生工具调用循环**：主 Agent 通过少量核心工具执行命令以推进任务
+- **跨轮结构化记忆**：JSON 化保存每轮对话的发现、凭证、失败点等信息，并支持多节点/拓扑信息
+- **停滞恢复与上下文治理**：自动上下文压缩，检测停滞并进行记忆清洗
+- **模型池与自动切换**：`config.yml` 可配置多个模型，支持优先级、并发上限，以及主模型连续失败后的自动切换
+- **独立顾问角色**：加入顾问角色并支持单独配置，补全单一模型能力短板
+- **多沙箱池支持**：单容器，以及多沙箱调度池支持，方便隔离环境
+- **离线知识检索**：目录与 ZIP 中的 Markdown/RST 文档自动索引
+- **任务时间线 UI**：本地 Web 页面展示实时事件流、轮次摘要、记忆快照、命令输出和任务控制功能
+- **Linux 常驻部署辅助**：自带 `systemd` 单元模板和安装脚本，便于本机长期运行
 
-<a id="quick-start-en"></a>
+<a id="quick-start-cn"></a>
 
-## Quick Start
+## 快速开始
 
-### 1. Requirements
+### 1. 环境要求
 
-| Component | Recommended |
+| 组件 | 建议版本 |
 | --- | --- |
 | Python | 3.11+ |
 | Docker | Docker Engine / Docker Desktop + Compose |
-| Host OS | Linux recommended |
-| Memory | 8 GB+ |
-| Disk | 20 GB+ |
+| 宿主系统 | 推荐 Linux |
+| 内存 | 8 GB+ |
+| 磁盘 | 20 GB+ |
 
-### 2. Build the sandbox image
+### 2. 构建沙箱镜像
 
 ```bash
 docker build -f Dockerfile.sandbox -t tpt-kali-sandbox .
 ```
 
-### 3. Start the sandbox containers
+### 3. 启动沙箱容器
 
 ```bash
 docker compose up -d
 ```
 
-The sample [`docker-compose.yml`](./docker-compose.yml) starts three Kali sandboxes by default:
+示例 [`docker-compose.yml`](./docker-compose.yml) 默认会拉起 3 个 Kali 沙箱：
 
 - `tpt-sandbox-1`
 - `tpt-sandbox-2`
 - `tpt-sandbox-3`
 
-You can also configure the project to use a single container.
+也可以配置使用单容器
 
-### 4. Install Python dependencies
+### 4. 安装 Python 依赖
 
 ```bash
 pip install -r requirements.txt
 ```
 
-### 5. Configure `config.yml`
+### 5. 配置 `config.yml`
 
-Minimal example:
+最小可用示例：
 
 ```yaml
 model_pool:
@@ -119,82 +125,82 @@ web:
   port: 8765
 ```
 
-### 6. Start the service
+### 6. 启动服务
 
 ```bash
 python -m tpt_agent
 ```
 
-Open:
+浏览器打开：
 
 ```text
 http://127.0.0.1:8765
 ```
 
-Then in the Web UI, you can:
+然后在 Web UI 中：
 
-- create a task with target, task description, round budget, command budget, timeout, and expected flag count
-- inspect the full execution trace
-- stop a running task
-- review the event history
-- inspect command output and per-round summaries
+- 创建任务，填写目标、任务说明、轮次预算、命令预算、超时和 flag 数量
+- 查看完整的执行轨迹
+- 停止正在运行的任务
+- 复盘事件历史
+- 检查命令输出与每轮摘要
 
-<a id="design-en"></a>
+<a id="design-cn"></a>
 
-## Design Rationale
+## 设计思路
 
-### 1. Round-based ReAct
+### 1. 分轮 ReAct
 
-When an Agent runs for a long time, the model can keep probing around a wrong assumption and gradually treat local anomalies as valid signals. This project does not rely on an ever-growing context window. Instead, it puts a hard limit on each ReAct round. Once the limit is reached, the round ends and the system enters the memory stage, so wrong directions stay confined within a single round as much as possible.
+Agent 自主运行时间拉长后，模型很容易围绕一个错误假设持续试探，并把局部异常解释成有效线索。这个项目没有采用无限拉长上下文的做法，而是给**单轮 ReAct 设上限**。达到上限后，当前轮结束，进入记忆阶段，从而将错误方向尽量限制在单轮内
 
-### 2. Structured memory compression
+### 2. 结构化记忆压缩
 
-At the end of each round, the system performs memory compression. The memory only keeps state that is still useful later:
+每轮结束后做一次记忆压缩。记忆只保留后续还会用到的状态：
 
-- confirmed findings
-- validated failed paths
-- obtained credentials
-- directions that still need verification
+- 已确认发现
+- 已验证失败的路径
+- 已获得的凭据
+- 下一步待验证的方向
 
-The next round reads only the compressed state instead of the full reasoning trace from the previous round. Even if the previous round contains hallucinations or misjudgments, the next round can re-evaluate them instead of inheriting the whole noisy context.
+下一轮只能读取到压缩后的内容，而非上一轮完整的推理过程。即使上一轮出现误判等 AI 幻觉，下一轮也会重新判断是否合理并有效清除幻觉
 
-### 3. Memory cleaning
+### 3. 记忆清洗机制
 
-Compressed memory can still be polluted, so the system keeps checking whether new findings are still being produced across rounds. When it detects a stalled state, memory cleaning is triggered.
+压缩后的记忆也可能被污染，因此会继续判断连续多轮是否有新增发现；检测到进入停滞状态后，会触发记忆清洗
 
-The cleaning rules are:
+清洗时的原则是：
 
-- keep objective facts such as targets, endpoints, credentials, page structure, and response characteristics
-- remove unverified vulnerability judgments and the wrong paths derived from them
+- 尽量保留目标、端点、凭据、页面结构、响应特征等基础事实
+- 清除没有被充分验证的漏洞判断和由此延伸出的错误方向
 
-This pushes the task state back toward a fact-only baseline and reduces the effect of contaminated memory.
+记忆清洗会将任务状态退回到仅包含可靠信息的状态，减少错误记忆带来的影响
 
-### 4. Expert Agent
+### 4. 专家 Agent
 
-The overall structure still uses a single main Agent, but it adds an adviser role. This role only steps in when the main Agent gets stuck, and is meant to cover the blind spots of the main model.
+整体是单主 Agent 架构，但加入了顾问角色。该角色只在主 Agent 卡住时介入，用来补主模型的思路盲区
 
-It is recommended to configure this role with a different model from the main Agent, so it can provide extra exploitation ideas and alternate directions.
+该角色推荐配置与主 Agent 不同的模型，以补全单一模型的能力边界，提供额外的利用方向或思路等
 
-### 5. Tools and execution
+### 5. 工具及执行
 
-The execution layer keeps only two core tools for actually running commands:
+执行层仅保留两个核心工具用于执行命令：
 
 - `bash_exec`
 - `python_exec`
 
-Several implementation choices are built around them:
+同时围绕这两个工具，进行了一定的优化：
 
-- each task gets its own working directory to reduce cross-task contamination
-- Python code is written into the container through base64 encoding to reduce quoting and escaping issues
-- every execution result is explicitly marked as local sandbox output, reducing the risk of confusing local output with remote target feedback
+- 每个任务都会分配独立工作目录，减少不同任务之间的环境污染
+- Python 代码通过 base64 编码写入容器，减少引号和转义问题
+- 每次执行结果都会明确提示这是本地沙箱执行结果，避免模型把本地输出误判为远端目标回显
 
-### 6. Knowledge base
+### 6. 知识库
 
-The knowledge base is designed to maximize knowledge retrieval under offline conditions.
+知识库设计目标是在离线情况下尽可能多地完成知识检索。
 
-It supports directories containing Markdown files and ZIP archives containing `.md` or `.rst` files.
+支持包含 Markdown 文件的目录以及包含 `.md` / `.rst` 的 ZIP 压缩包
 
-A typical layout looks like this:
+一个典型目录结构如下：
 
 ```text
 knowledge/
@@ -205,63 +211,60 @@ knowledge/
     └── xxx.md
 ```
 
-The Agent retrieves knowledge by calling dedicated tools.
+Agent 通过调用工具来检索知识库内容
 
-<a id="workflow-en"></a>
+<a id="how-it-works-cn"></a>
 
-## Workflow
+## 工作流程
 
-1. **Boot**
-   The program loads configuration, resets stale tasks, initializes SQLite, and prepares the knowledge index.
-2. **Create task**
-   A task record is written into SQLite, then a worker thread is started and a sandbox is assigned.
-3. **Environment check**
-   The orchestrator prepares the working directory and runs `env-info` once to collect sandbox capabilities for prompt injection.
-4. **Tool-driven execution**
-   The orchestrator builds the stable system prompt and task description, then binds tools so the model can keep advancing through tool calls.
-5. **Live logging**
-   Command execution is displayed live, including commands and their results.
-6. **Memory compression**
-   At the end of each round, the memory Agent compresses the round log into structured state, mainly keeping findings, dead ends, credentials, and next focus for the next round.
-7. **Stall handling**
-   If multiple rounds produce no new findings, memory cleaning and related recovery mechanisms are triggered.
-8. **Completion**
-   Once all flags are found, the task is marked as complete.
+1. **启动阶段**
+   程序加载配置、重置异常中断的历史任务、初始化 SQLite，并准备知识库索引
+2. **创建任务**
+   任务记录写入 SQLite，随后启动 worker 线程，并为任务分配沙箱
+3. **环境检查**
+   编排器准备工作目录，并执行一次 `env-info` 采集沙箱能力信息，供 prompt 注入使用
+4. **工具驱动执行**
+   编排器构造稳定系统提示词和任务描述内容，并绑定工具让模型持续调用工具推进任务
+5. **实时日志**
+   命令执行实时显示，包含命令以及执行结果
+6. **记忆压缩**
+   每轮结束后，memory Agent 把本轮日志压缩为结构化状态，重点保留 findings、dead ends、credentials 和 next focus，用于下一轮继续推进
+7. **停滞处理**
+   如果连续多轮没有新增发现，将会触发记忆清洗等机制
+8. **完成与收尾**
+   找齐全部 flag 后，任务标记为完成
 
-<a id="project-layout-en"></a>
+<a id="project-layout-cn"></a>
+## 项目结构
 
-## Project Layout
-
-| Path | Role |
+| 路径 | 作用 |
 | --- | --- |
-| [`tpt_agent/web_app.py`](./tpt_agent/web_app.py) | Flask app, HTTP routes, runtime wiring |
-| [`tpt_agent/orchestrator.py`](./tpt_agent/orchestrator.py) | task lifecycle, tool loop, failover, stall handling |
-| [`tpt_agent/tools.py`](./tpt_agent/tools.py) | LangChain tool definitions |
-| [`tpt_agent/llm_client.py`](./tpt_agent/llm_client.py) | model creation, provider abstraction, adviser/compression roles |
-| [`tpt_agent/config.py`](./tpt_agent/config.py) | YAML and environment loading, runtime config model |
-| [`tpt_agent/storage.py`](./tpt_agent/storage.py) | SQLite schema, persistence, FTS, and task history |
-| [`tpt_agent/knowledge.py`](./tpt_agent/knowledge.py) | knowledge indexing, ZIP parsing, and knowledge loading |
-| [`tpt_agent/memory.py`](./tpt_agent/memory.py) | memory normalization, credential extraction, and stall detection |
-| [`tpt_agent/sandbox.py`](./tpt_agent/sandbox.py) | `docker exec` executor and Python execution wrapper |
-| [`tpt_agent/prompts.py`](./tpt_agent/prompts.py) | system prompt, memory prompt, and cleaning prompt builders |
-| [`tpt_agent/static/`](./tpt_agent/static/) | local Web UI assets |
-| [`Dockerfile.sandbox`](./Dockerfile.sandbox) | Kali-based sandbox image definition |
-| [`docker-compose.yml`](./docker-compose.yml) | multi-sandbox Compose example |
-| [`scripts/sandbox-tools/env-info`](./scripts/sandbox-tools/env-info) | sandbox capability snapshot script |
-| [`scripts/install-service.sh`](./scripts/install-service.sh) | `systemd` install helper |
-| [`scripts/tpt-agent.service`](./scripts/tpt-agent.service) | Linux service unit template |
+| [`tpt_agent/web_app.py`](./tpt_agent/web_app.py) | Flask 应用、HTTP 路由、运行时装配 |
+| [`tpt_agent/orchestrator.py`](./tpt_agent/orchestrator.py) | 任务生命周期、工具循环、失败切换、停滞处理 |
+| [`tpt_agent/tools.py`](./tpt_agent/tools.py) | LangChain 工具定义 |
+| [`tpt_agent/llm_client.py`](./tpt_agent/llm_client.py) | 模型创建、provider 抽象、advisor/compression 角色 |
+| [`tpt_agent/config.py`](./tpt_agent/config.py) | YAML / 环境变量加载、运行时配置模型 |
+| [`tpt_agent/storage.py`](./tpt_agent/storage.py) | SQLite schema、持久化、FTS 与任务历史 |
+| [`tpt_agent/knowledge.py`](./tpt_agent/knowledge.py) | 知识索引、ZIP 解析、CVE 索引加载 |
+| [`tpt_agent/memory.py`](./tpt_agent/memory.py) | 记忆归一化、凭据提取、停滞检测 |
+| [`tpt_agent/sandbox.py`](./tpt_agent/sandbox.py) | `docker exec` 执行器与 Python 运行包装层 |
+| [`tpt_agent/prompts.py`](./tpt_agent/prompts.py) | system prompt、memory prompt、cleaning prompt 生成 |
+| [`tpt_agent/static/`](./tpt_agent/static/) | 本地 Web UI 静态资源 |
+| [`Dockerfile.sandbox`](./Dockerfile.sandbox) | 基于 Kali 的沙箱镜像定义 |
+| [`docker-compose.yml`](./docker-compose.yml) | 多沙箱 Compose 示例 |
+| [`scripts/sandbox-tools/env-info`](./scripts/sandbox-tools/env-info) | 沙箱能力快照脚本 |
+| [`scripts/install-service.sh`](./scripts/install-service.sh) | `systemd` 安装辅助脚本 |
+| [`scripts/tpt-agent.service`](./scripts/tpt-agent.service) | Linux 服务单元模板 |
 
-<a id="deployment-notes-en"></a>
+<a id="deployment-notes-cn"></a>
+## 部署说明
 
-## Deployment Notes
+- **本地优先**：默认假设 UI、Python 进程、Docker 引擎和 SQLite 数据库都运行在同一台机器上
+- **本地隔离环境运行**：当前 Flask 应用没有认证、隔离等权限操作，需要注意环境隔离
+- **Linux 常驻支持**：在 Linux 上可以用 [`scripts/install-service.sh`](./scripts/install-service.sh) 安装 `tpt-agent` 的 `systemd` 服务和 `tpt` 管理命令
+- **状态文件**：任务数据默认保存在 `.tpt_agent/state.sqlite3`
 
-- **Local-first**: the project assumes the UI, Python process, Docker engine, and SQLite database all run on the same machine.
-- **Local isolated environment**: the current Flask app does not implement authentication or isolation controls, so deployment environment isolation still matters.
-- **Linux service support**: on Linux, [`scripts/install-service.sh`](./scripts/install-service.sh) can install a `tpt-agent` `systemd` service and the `tpt` helper command.
-- **State file**: task data is stored in `.tpt_agent/state.sqlite3`.
-
-<a id="license-en"></a>
-
-## License
+<a id="license-cn"></a>
+## 许可证
 
 [MIT](./LICENSE)
