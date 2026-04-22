@@ -213,6 +213,12 @@ knowledge/
 
 Agent 通过调用工具来检索知识库内容
 
+### 示意图
+
+<p align="center">
+  <img src="./assets/flow.png" alt="TPT Agent Workflow Diagram" width="100%" />
+</p>
+
 <a id="how-it-works-cn"></a>
 
 ## 工作流程
